@@ -1,0 +1,336 @@
+@use '@/styles/variables.scss' as *;
+
+.page {
+  min-height: 100vh;
+  background: $color-bg-page;
+}
+
+.header {
+  background: linear-gradient(135deg, $color-primary 0%, $color-primary-light 100%);
+  padding: $spacing-lg $page-padding;
+  padding-bottom: $spacing-xl;
+}
+
+.headerTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: $spacing-lg;
+}
+
+.backBtn {
+  padding: $spacing-sm $spacing-md;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: $radius-button;
+}
+
+.backBtnText {
+  font-size: $font-size-md;
+  color: $color-text-white;
+  font-weight: $font-weight-medium;
+}
+
+.monthPickerBtn {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  padding: $spacing-sm $spacing-md;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: $radius-button;
+}
+
+.monthPickerText {
+  font-size: $font-size-md;
+  color: $color-text-white;
+  font-weight: $font-weight-semibold;
+}
+
+.monthPickerIcon {
+  font-size: $font-size-sm;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.monthDropdown {
+  background: $color-bg-card;
+  border-radius: $radius-md;
+  margin-top: $spacing-md;
+  overflow: hidden;
+}
+
+.monthList {
+  max-height: 320rpx;
+}
+
+.monthOption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: $spacing-md $spacing-lg;
+  border-bottom: 1rpx solid $color-divider;
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  &:active {
+    background: $color-bg-hover;
+  }
+
+  &.active {
+    background: rgba(255, 140, 66, 0.1);
+  }
+}
+
+.monthOptionText {
+  font-size: $font-size-md;
+  color: $color-text-primary;
+}
+
+.monthOptionCheck {
+  font-size: $font-size-md;
+  color: $color-primary;
+  font-weight: $font-weight-bold;
+}
+
+.headerTitle {
+  text-align: center;
+}
+
+.headerEmoji {
+  font-size: 80rpx;
+  display: block;
+  margin-bottom: $spacing-sm;
+}
+
+.headerSubtitle {
+  font-size: $font-size-lg;
+  color: $color-text-white;
+  font-weight: $font-weight-semibold;
+}
+
+.content {
+  padding: $spacing-lg $page-padding;
+  padding-bottom: $spacing-xl;
+}
+
+.statsSection {
+  background: $color-bg-card;
+  border-radius: $radius-lg;
+  padding: $spacing-lg;
+  margin-bottom: $spacing-lg;
+  box-shadow: $shadow-card;
+}
+
+.sectionTitle {
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+  margin-bottom: $spacing-md;
+  display: block;
+}
+
+.statsGrid {
+  display: flex;
+  gap: $spacing-md;
+}
+
+.statCard {
+  flex: 1;
+  background: linear-gradient(135deg, rgba(255, 140, 66, 0.1) 0%, rgba(255, 140, 66, 0.05) 100%);
+  border-radius: $radius-md;
+  padding: $spacing-lg $spacing-md;
+  text-align: center;
+}
+
+.statNumber {
+  font-size: 56rpx;
+  font-weight: $font-weight-bold;
+  color: $color-primary;
+  display: block;
+}
+
+.statLabel {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  margin-top: $spacing-xs;
+  display: block;
+}
+
+.topicList {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+}
+
+.topicItem {
+  display: flex;
+  align-items: center;
+  gap: $spacing-md;
+}
+
+.topicRank {
+  width: 56rpx;
+  height: 56rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: $color-bg-hover;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.rankNumber {
+  font-size: $font-size-md;
+  font-weight: $font-weight-bold;
+  color: $color-text-tertiary;
+
+  &.topRank {
+    color: $color-primary;
+  }
+}
+
+.topicInfo {
+  flex: 1;
+  min-width: 0;
+}
+
+.topicHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: $spacing-xs;
+}
+
+.topicName {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.topicCount {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.topicBarBg {
+  height: 16rpx;
+  background: $color-bg-hover;
+  border-radius: 8rpx;
+  overflow: hidden;
+}
+
+.topicBarFill {
+  height: 100%;
+  background: linear-gradient(90deg, $color-primary 0%, $color-primary-light 100%);
+  border-radius: 8rpx;
+  transition: width $transition-base;
+}
+
+.focusList {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+}
+
+.focusItem {
+  display: flex;
+  align-items: center;
+  gap: $spacing-md;
+}
+
+.focusWord {
+  padding: $spacing-sm $spacing-md;
+  background: linear-gradient(135deg, #ff6b35 0%, #ff8c42 100%);
+  border-radius: $radius-button;
+  flex-shrink: 0;
+  min-width: 120rpx;
+  text-align: center;
+}
+
+.focusWordText {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-white;
+}
+
+.focusInfo {
+  flex: 1;
+  min-width: 0;
+}
+
+.focusHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: $spacing-xs;
+}
+
+.focusCount {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+}
+
+.focusBarBg {
+  height: 16rpx;
+  background: $color-bg-hover;
+  border-radius: 8rpx;
+  overflow: hidden;
+}
+
+.focusBarFill {
+  height: 100%;
+  background: linear-gradient(90deg, #ff6b35 0%, #ff8c42 100%);
+  border-radius: 8rpx;
+  transition: width $transition-base;
+}
+
+.emptyFocus {
+  padding: $spacing-xl 0;
+  text-align: center;
+}
+
+.emptyFocusText {
+  font-size: $font-size-md;
+  color: $color-text-tertiary;
+}
+
+.tipsSection {
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+  border-radius: $radius-lg;
+  padding: $spacing-lg;
+  margin-bottom: $spacing-lg;
+  border-left: 8rpx solid #667eea;
+}
+
+.tipsTitle {
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+  color: #667eea;
+  margin-bottom: $spacing-md;
+  display: block;
+}
+
+.tipsList {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+
+.tipItem {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-sm;
+  padding: $spacing-sm 0;
+}
+
+.tipEmoji {
+  font-size: $font-size-md;
+  flex-shrink: 0;
+}
+
+.tipText {
+  flex: 1;
+  font-size: $font-size-md;
+  color: $color-text-primary;
+  line-height: $line-height-base;
+}

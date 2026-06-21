@@ -7,9 +7,24 @@ import { useRecorder } from '@/hooks/useRecorder'
 import { formatTime, formatDate, getWeekDay } from '@/utils/date'
 import { speakText, vibrateShort } from '@/utils/audio'
 import { getWeatherByDate } from '@/utils/weather'
-import { generateDiaryContent } from '@/utils/textGenerator'
 import { diaryService } from '@/services/diaryService'
+import { extractKeywordsFromText } from '@/utils/textGenerator'
 import type { DiaryEntry, PageState } from '@/types/diary'
+
+const HINT_KEYWORD_POOL = [
+  ['身体', '血压', '散步', '吃药'],
+  ['孙子', '孩子', '家人', '视频'],
+  ['散步', '公园', '走路', '锻炼'],
+  ['吃饭', '做饭', '菜', '老伴'],
+  ['心情', '开心', '高兴', '幸福'],
+  ['天气', '晴天', '太阳', '凉爽'],
+  ['朋友', '老邻居', '聊天', '下棋'],
+  ['睡眠', '睡觉', '早睡', '休息'],
+  ['吃药', '药', '保健品', '血压'],
+  ['回忆', '以前', '年轻', '过去'],
+  ['感恩', '珍惜', '感谢', '知足'],
+  ['期待', '希望', '明天', '盼着']
+]
 
 const RecordPage: React.FC = () => {
   const { recordingState, duration, audioPath, startRecording, stopRecording, resetRecording } = useRecorder()
@@ -74,7 +89,13 @@ const RecordPage: React.FC = () => {
     const dateStr = formatDate(now)
     const weather = getWeatherByDate(dateStr)
     const seed = `${now}_${duration}`
-    const content = generateDiaryContent(seed, duration)
+
+    const poolIndex = Math.floor(Math.random() * HINT_KEYWORD_POOL.length)
+    const hintGroup = HINT_KEYWORD_POOL[poolIndex]
+    const numHints = Math.max(1, Math.min(2, Math.floor(duration / 20) + 1))
+    const hintKeywords = hintGroup.slice(0, numHints)
+
+    const content = diaryService.generatePreviewContent(seed, duration, hintKeywords)
 
     const diary: DiaryEntry = {
       id: `diary_${now}`,
@@ -100,9 +121,14 @@ const RecordPage: React.FC = () => {
     setIsSaving(true)
 
     try {
+      const newText = editText.trim() || previewDiary.textContent
+      const { keywords, mood } = extractKeywordsFromText(newText, previewDiary.keywords)
+
       const updatedDiary: DiaryEntry = {
         ...previewDiary,
-        textContent: editText.trim() || previewDiary.textContent
+        textContent: newText,
+        keywords,
+        mood
       }
 
       await diaryService.saveDiary(updatedDiary)

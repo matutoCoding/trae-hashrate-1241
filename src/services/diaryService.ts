@@ -1,6 +1,7 @@
 import Taro from '@tarojs/taro'
 import type { DiaryEntry } from '@/types/diary'
 import { mockDiaries } from '@/data/mockDiaries'
+import { generateDiaryContent, extractKeywordsFromText } from '@/utils/textGenerator'
 
 const STORAGE_KEY = 'diaries'
 const DELETED_IDS_KEY = 'deleted_diary_ids'
@@ -157,6 +158,82 @@ export const diaryService = {
       return (raw && Array.isArray(raw)) ? raw : []
     } catch {
       return []
+    }
+  },
+
+  generatePreviewContent(
+    seed: string,
+    audioDuration: number,
+    hintKeywords?: string[]
+  ): { text: string; keywords: string[]; mood: string } {
+    return generateDiaryContent(seed, audioDuration, hintKeywords)
+  },
+
+  async updateDiaryText(id: string, newText: string): Promise<DiaryEntry | null> {
+    try {
+      const existing = await this.getDiaryById(id)
+      if (!existing) return null
+
+      const { keywords, mood } = extractKeywordsFromText(newText, existing.keywords)
+
+      return this.updateDiary(id, {
+        textContent: newText,
+        keywords,
+        mood
+      })
+    } catch (error) {
+      console.error('[DiaryService] updateDiaryText error:', error)
+      throw error
+    }
+  },
+
+  async getMonthlyStats(monthKey: string, focusWords: string[]): Promise<{
+    totalCount: number
+    totalDuration: number
+    recordingDays: number
+    topicStats: { topic: string; count: number }[]
+    focusWordStats: { word: string; count: number }[]
+  }> {
+    const all = await this.getAllDiaries()
+    const monthDiaries = all.filter(d => d.date.slice(0, 7) === monthKey)
+
+    const totalCount = monthDiaries.length
+    const totalDuration = monthDiaries.reduce((sum, d) => sum + d.audioDuration, 0)
+
+    const days = new Set(monthDiaries.map(d => d.date))
+    const recordingDays = days.size
+
+    const topicCount = new Map<string, number>()
+    const focusCount = new Map<string, number>()
+
+    monthDiaries.forEach(d => {
+      d.keywords.forEach(kw => {
+        const lower = kw.toLowerCase()
+        topicCount.set(kw, (topicCount.get(kw) || 0) + 1)
+
+        focusWords.forEach(fw => {
+          if (lower.includes(fw.toLowerCase()) || fw.toLowerCase().includes(lower)) {
+            focusCount.set(fw, (focusCount.get(fw) || 0) + 1)
+          }
+        })
+      })
+    })
+
+    const topicStats = Array.from(topicCount.entries())
+      .map(([topic, count]) => ({ topic, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 8)
+
+    const focusWordStats = Array.from(focusCount.entries())
+      .map(([word, count]) => ({ word, count }))
+      .sort((a, b) => b.count - a.count)
+
+    return {
+      totalCount,
+      totalDuration,
+      recordingDays,
+      topicStats,
+      focusWordStats
     }
   }
 }

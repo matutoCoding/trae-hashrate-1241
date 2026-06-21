@@ -147,7 +147,7 @@ const DiaryDetailPage: React.FC = () => {
 
     setIsSaving(true)
     try {
-      const updated = await diaryService.updateDiary(diary.id, { textContent: newText })
+      const updated = await diaryService.updateDiaryText(diary.id, newText)
       if (updated) {
         setDiary(updated)
         setIsEditing(false)

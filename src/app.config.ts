@@ -5,7 +5,8 @@ export default defineAppConfig({
     'pages/mine/index',
     'pages/diary-detail/index',
     'pages/family-setting/index',
-    'pages/share/index'
+    'pages/share/index',
+    'pages/monthly-review/index'
   ],
   window: {
     backgroundTextStyle: 'light',

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react'
-import { View, Text } from '@tarojs/components'
+import { View, Text, Textarea } from '@tarojs/components'
 import Taro, { useRouter, useUnload, useDidHide } from '@tarojs/taro'
 import styles from './index.module.scss'
 import classnames from 'classnames'
@@ -15,6 +15,9 @@ const DiaryDetailPage: React.FC = () => {
   const [diary, setDiary] = useState<DiaryEntry | null>(null)
   const [loading, setLoading] = useState(true)
   const [fontSize, setFontSize] = useState<'normal' | 'large' | 'xlarge'>('large')
+  const [isEditing, setIsEditing] = useState(false)
+  const [editText, setEditText] = useState('')
+  const [isSaving, setIsSaving] = useState(false)
 
   const [playState, setPlayState] = useState<PlayState>('idle')
   const [currentTime, setCurrentTime] = useState(0)
@@ -80,6 +83,7 @@ const DiaryDetailPage: React.FC = () => {
       const found = await diaryService.getDiaryById(id || '')
       if (found) {
         setDiary(found)
+        setEditText(found.textContent)
         setTotalDuration(found.audioDuration)
       } else {
         Taro.showToast({
@@ -122,6 +126,52 @@ const DiaryDetailPage: React.FC = () => {
       setErrorMsg(result.message)
       setPlayState('error')
     }
+  }
+
+  const handleEdit = () => {
+    if (!diary) return
+    setEditText(diary.textContent)
+    setIsEditing(true)
+  }
+
+  const handleSaveEdit = async () => {
+    if (!diary || isSaving) return
+    const newText = editText.trim()
+    if (!newText) {
+      Taro.showToast({
+        title: '日记内容不能为空',
+        icon: 'none'
+      })
+      return
+    }
+
+    setIsSaving(true)
+    try {
+      const updated = await diaryService.updateDiary(diary.id, { textContent: newText })
+      if (updated) {
+        setDiary(updated)
+        setIsEditing(false)
+        Taro.showToast({
+          title: '已保存',
+          icon: 'success'
+        })
+      }
+    } catch (error) {
+      console.error('[DiaryDetail] 保存失败', error)
+      Taro.showToast({
+        title: '保存失败，请重试',
+        icon: 'none'
+      })
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  const handleCancelEdit = () => {
+    if (diary) {
+      setEditText(diary.textContent)
+    }
+    setIsEditing(false)
   }
 
   const handleShare = () => {
@@ -278,30 +328,66 @@ const DiaryDetailPage: React.FC = () => {
         <View className={styles.sectionTitle}>
           <Text>📝</Text>
           <Text>文字内容</Text>
+          {!isEditing && (
+            <View className={styles.editBtn} onClick={handleEdit}>
+              <Text className={styles.editBtnText}>编辑</Text>
+            </View>
+          )}
         </View>
-        <Text className={styles.textContent} style={getFontSizeClass()}>
-          {diary.textContent}
-        </Text>
-        <View className={styles.fontSizeToggle}>
-          <View
-            className={classnames(styles.fontSizeBtn, fontSize === 'normal' && styles.active)}
-            onClick={() => setFontSize('normal')}
-          >
-            <Text>标准</Text>
+
+        {isEditing ? (
+          <View className={styles.editSection}>
+            <Textarea
+              className={styles.editTextarea}
+              value={editText}
+              onInput={(e) => setEditText(e.detail.value)}
+              placeholder='编辑日记内容'
+              maxlength={2000}
+              autoHeight
+            />
+            <View className={styles.editActions}>
+              <View
+                className={classnames(styles.editActionBtn, styles.cancelBtn)}
+                onClick={handleCancelEdit}
+              >
+                <Text>取消</Text>
+              </View>
+              <View
+                className={classnames(styles.editActionBtn, styles.saveBtn, isSaving && styles.disabled)}
+                onClick={handleSaveEdit}
+              >
+                <Text>{isSaving ? '保存中...' : '保存'}</Text>
+              </View>
+            </View>
           </View>
-          <View
-            className={classnames(styles.fontSizeBtn, fontSize === 'large' && styles.active)}
-            onClick={() => setFontSize('large')}
-          >
-            <Text>大</Text>
+        ) : (
+          <Text className={styles.textContent} style={getFontSizeClass()}>
+            {diary.textContent}
+          </Text>
+        )}
+
+        {!isEditing && (
+          <View className={styles.fontSizeToggle}>
+            <View
+              className={classnames(styles.fontSizeBtn, fontSize === 'normal' && styles.active)}
+              onClick={() => setFontSize('normal')}
+            >
+              <Text>标准</Text>
+            </View>
+            <View
+              className={classnames(styles.fontSizeBtn, fontSize === 'large' && styles.active)}
+              onClick={() => setFontSize('large')}
+            >
+              <Text>大</Text>
+            </View>
+            <View
+              className={classnames(styles.fontSizeBtn, fontSize === 'xlarge' && styles.active)}
+              onClick={() => setFontSize('xlarge')}
+            >
+              <Text>特大</Text>
+            </View>
           </View>
-          <View
-            className={classnames(styles.fontSizeBtn, fontSize === 'xlarge' && styles.active)}
-            onClick={() => setFontSize('xlarge')}
-          >
-            <Text>特大</Text>
-          </View>
-        </View>
+        )}
       </View>
 
       <View className={styles.keywordsSection}>

@@ -8,11 +8,34 @@
   margin-bottom: $spacing-md;
   box-shadow: $shadow-card;
   transition: all $transition-base;
+  border: 3rpx solid transparent;
 
   &:active {
     transform: scale(0.99);
     box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.06);
   }
+
+  &.hasFocusHit {
+    border-color: #ff6b35;
+    background: linear-gradient(135deg, #fff5ee 0%, $color-bg-card 100%);
+  }
+}
+
+.focusBadge {
+  position: absolute;
+  top: 0;
+  left: $spacing-lg;
+  transform: translateY(-50%);
+  background: linear-gradient(135deg, #ff6b35 0%, #ff8c42 100%);
+  padding: 6rpx 20rpx;
+  border-radius: $radius-button;
+  z-index: 2;
+}
+
+.focusBadgeText {
+  font-size: $font-size-xs;
+  color: $color-text-white;
+  font-weight: $font-weight-semibold;
 }
 
 .cardHeader {
@@ -84,6 +107,12 @@
   background: rgba(255, 140, 66, 0.1);
   padding: 4rpx 16rpx;
   border-radius: $radius-button;
+
+  &.focusTag {
+    color: #ff6b35;
+    background: rgba(255, 107, 53, 0.15);
+    font-weight: $font-weight-semibold;
+  }
 }
 
 .audioInfo {

@@ -19,6 +19,9 @@ export interface AppSettings {
   dialectRecognition: boolean
   dialectType: string
   privacyMode: boolean
+  focusWords: string[]
 }
 
 export type RecordingState = 'idle' | 'recording' | 'paused' | 'stopped'
+
+export type PageState = 'idle' | 'recording' | 'preview' | 'saved' | 'tooShort'

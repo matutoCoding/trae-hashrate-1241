@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react'
-import { View, Text, ScrollView } from '@tarojs/components'
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
+import { View, Text, ScrollView, Input } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 import styles from './index.module.scss'
 import classnames from 'classnames'
 import DiaryCard from '@/components/DiaryCard'
 import { diaryService } from '@/services/diaryService'
+import { useSettings } from '@/store/settings'
 import type { DiaryEntry } from '@/types/diary'
 import { getMonthKey, getWeekDay, isToday } from '@/utils/date'
 
@@ -13,12 +14,20 @@ const DiaryPage: React.FC = () => {
   const [currentMonth, setCurrentMonth] = useState(getMonthKey(Date.now()))
   const [viewMode, setViewMode] = useState<'card' | 'text'>('card')
   const [loading, setLoading] = useState(false)
+  const [searchKeyword, setSearchKeyword] = useState('')
+  const [isSearching, setIsSearching] = useState(false)
+  const [searchResults, setSearchResults] = useState<DiaryEntry[]>([])
+  const [hotKeywords, setHotKeywords] = useState<string[]>([])
+  const searchInputRef = useRef<any>(null)
+  const { settings } = useSettings()
 
   const loadDiaries = useCallback(async () => {
     setLoading(true)
     try {
       const result = await diaryService.getAllDiaries()
       setDiaries(result)
+      const keywords = await diaryService.getAllKeywords()
+      setHotKeywords(keywords.slice(0, 8))
     } catch (error) {
       console.error('[Diary] 加载日记失败', error)
       setDiaries([])
@@ -33,6 +42,9 @@ const DiaryPage: React.FC = () => {
 
   useDidShow(() => {
     loadDiaries()
+    if (searchKeyword.trim()) {
+      doSearch(searchKeyword)
+    }
   })
 
   const monthDiaries = useMemo(() => {
@@ -79,28 +91,66 @@ const DiaryPage: React.FC = () => {
     return `${year}年${parseInt(month)}月`
   }
 
+  const doSearch = async (keyword: string) => {
+    if (!keyword.trim()) {
+      setIsSearching(false)
+      setSearchResults([])
+      return
+    }
+
+    setIsSearching(true)
+    const results = diaries.filter(d => {
+      const kw = keyword.trim().toLowerCase()
+      const textMatch = d.textContent.toLowerCase().includes(kw)
+      const keywordMatch = d.keywords.some(k => k.toLowerCase().includes(kw))
+      const moodMatch = d.mood.toLowerCase().includes(kw)
+      const weatherMatch = d.weather.toLowerCase().includes(kw)
+      return textMatch || keywordMatch || moodMatch || weatherMatch
+    })
+    setSearchResults(results)
+  }
+
+  const handleSearchInput = (e: any) => {
+    const val = e.detail.value
+    setSearchKeyword(val)
+    doSearch(val)
+  }
+
+  const handleKeywordClick = (keyword: string) => {
+    setSearchKeyword(keyword)
+    doSearch(keyword)
+  }
+
+  const clearSearch = () => {
+    setSearchKeyword('')
+    setIsSearching(false)
+    setSearchResults([])
+  }
+
+  const displayDiaries = isSearching ? searchResults : monthDiaries
+
   const renderCardView = () => {
-    if (monthDiaries.length === 0) {
+    if (displayDiaries.length === 0) {
       return renderEmptyState()
     }
 
     return (
       <View className={styles.diaryList}>
-        {monthDiaries.map(diary => (
-          <DiaryCard key={diary.id} diary={diary} />
+        {displayDiaries.map(diary => (
+          <DiaryCard key={diary.id} diary={diary} focusWords={settings.focusWords} />
         ))}
       </View>
     )
   }
 
   const renderTextView = () => {
-    if (monthDiaries.length === 0) {
+    if (displayDiaries.length === 0) {
       return renderEmptyState()
     }
 
     return (
       <View className={styles.bigTextList}>
-        {monthDiaries.map(diary => (
+        {displayDiaries.map(diary => (
           <View
             key={diary.id}
             className={styles.bigTextItem}
@@ -130,54 +180,108 @@ const DiaryPage: React.FC = () => {
   const renderEmptyState = () => (
     <View className={styles.emptyState}>
       <Text className={styles.emptyIcon}>📔</Text>
-      <Text className={styles.emptyTitle}>这个月还没有日记</Text>
+      <Text className={styles.emptyTitle}>
+        {isSearching ? '没找到相关日记' : '这个月还没有日记'}
+      </Text>
       <Text className={styles.emptyDesc}>
-        {'点击下方"说日记"\n'}
-        开始记录今天的心情吧
+        {isSearching
+          ? '换个关键词试试吧'
+          : '点击下方"说日记"\n开始记录今天的心情吧'}
       </Text>
     </View>
   )
 
   return (
     <View className={styles.page}>
-      <View className={styles.monthSelector}>
-        <View
-          className={classnames(styles.monthNav, !canGoPrev && styles.disabled)}
-          onClick={handlePrevMonth}
-        >
-          <Text>‹</Text>
-        </View>
-        <View className={styles.monthDisplay}>
-          <Text className={styles.monthText}>{formatMonthDisplay(currentMonth)}</Text>
-          <Text className={styles.diaryCount}>共 {monthStats.count} 篇日记</Text>
-        </View>
-        <View
-          className={classnames(styles.monthNav, !canGoNext && styles.disabled)}
-          onClick={handleNextMonth}
-        >
-          <Text>›</Text>
+      <View className={styles.searchBar}>
+        <View className={styles.searchInputWrap}>
+          <Text className={styles.searchIcon}>🔍</Text>
+          <Input
+            className={styles.searchInput}
+            placeholder='搜索日记关键词'
+            value={searchKeyword}
+            onInput={handleSearchInput}
+            confirmType='search'
+            placeholderClass={styles.searchInput}
+          />
+          {searchKeyword.length > 0 && (
+            <View className={styles.searchClear} onClick={clearSearch}>
+              <Text>✕</Text>
+            </View>
+          )}
         </View>
       </View>
 
-      <View className={styles.statsCard}>
-        <Text className={styles.statsTitle}>本月统计</Text>
-        <View className={styles.statsContent}>
-          <View className={styles.statItem}>
-            <Text className={styles.statNumber}>{monthStats.count}</Text>
-            <Text className={styles.statLabel}>篇日记</Text>
+      {!isSearching && (
+        <>
+          <View className={styles.monthSelector}>
+            <View
+              className={classnames(styles.monthNav, !canGoPrev && styles.disabled)}
+              onClick={handlePrevMonth}
+            >
+              <Text>‹</Text>
+            </View>
+            <View className={styles.monthDisplay}>
+              <Text className={styles.monthText}>{formatMonthDisplay(currentMonth)}</Text>
+              <Text className={styles.diaryCount}>共 {monthStats.count} 篇日记</Text>
+            </View>
+            <View
+              className={classnames(styles.monthNav, !canGoNext && styles.disabled)}
+              onClick={handleNextMonth}
+            >
+              <Text>›</Text>
+            </View>
           </View>
-          <View className={styles.statItem}>
-            <Text className={styles.statNumber}>{monthStats.totalDuration}</Text>
-            <Text className={styles.statLabel}>分钟</Text>
+
+          <View className={styles.statsCard}>
+            <Text className={styles.statsTitle}>本月统计</Text>
+            <View className={styles.statsContent}>
+              <View className={styles.statItem}>
+                <Text className={styles.statNumber}>{monthStats.count}</Text>
+                <Text className={styles.statLabel}>篇日记</Text>
+              </View>
+              <View className={styles.statItem}>
+                <Text className={styles.statNumber}>{monthStats.totalDuration}</Text>
+                <Text className={styles.statLabel}>分钟</Text>
+              </View>
+              <View className={styles.statItem}>
+                <Text className={styles.statNumber}>
+                  {monthStats.count > 0 ? Math.round(monthStats.totalDuration / monthStats.count) : 0}
+                </Text>
+                <Text className={styles.statLabel}>平均时长</Text>
+              </View>
+            </View>
           </View>
-          <View className={styles.statItem}>
-            <Text className={styles.statNumber}>
-              {monthStats.count > 0 ? Math.round(monthStats.totalDuration / monthStats.count) : 0}
-            </Text>
-            <Text className={styles.statLabel}>平均时长</Text>
+        </>
+      )}
+
+      {isSearching && searchKeyword.length > 0 && (
+        <View className={styles.searchResultHeader}>
+          <Text className={styles.searchResultCount}>
+            找到 {searchResults.length} 篇相关日记
+          </Text>
+        </View>
+      )}
+
+      {!isSearching && hotKeywords.length > 0 && (
+        <View className={styles.hotKeywords}>
+          <Text className={styles.hotKeywordsTitle}>🏷️ 常用关键词</Text>
+          <View className={styles.hotKeywordList}>
+            {hotKeywords.slice(0, 6).map((kw, i) => (
+              <View
+                key={i}
+                className={classnames(
+                  styles.hotKeywordTag,
+                  searchKeyword === kw && styles.active
+                )}
+                onClick={() => handleKeywordClick(kw)}
+              >
+                <Text>{kw}</Text>
+              </View>
+            ))}
           </View>
         </View>
-      </View>
+      )}
 
       <View className={styles.viewToggle}>
         <View

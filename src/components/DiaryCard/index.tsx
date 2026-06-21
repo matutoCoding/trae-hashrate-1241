@@ -1,16 +1,18 @@
-import React from 'react'
+import React, { useMemo } from 'react'
 import { View, Text } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import styles from './index.module.scss'
+import classnames from 'classnames'
 import type { DiaryEntry } from '@/types/diary'
 import { formatTime, getWeekDay, isToday } from '@/utils/date'
 
 interface DiaryCardProps {
   diary: DiaryEntry
+  focusWords?: string[]
   onClick?: () => void
 }
 
-const DiaryCard: React.FC<DiaryCardProps> = ({ diary, onClick }) => {
+const DiaryCard: React.FC<DiaryCardProps> = ({ diary, focusWords = [], onClick }) => {
   const handleClick = () => {
     onClick?.()
     Taro.navigateTo({
@@ -18,10 +20,34 @@ const DiaryCard: React.FC<DiaryCardProps> = ({ diary, onClick }) => {
     })
   }
 
+  const hitFocusWords = useMemo(() => {
+    if (focusWords.length === 0) return []
+    const text = diary.textContent.toLowerCase()
+    const kwLower = diary.keywords.map(k => k.toLowerCase())
+    const hit: string[] = []
+    focusWords.forEach(fw => {
+      const fwLower = fw.toLowerCase()
+      if (text.includes(fwLower) || kwLower.some(k => k.includes(fwLower))) {
+        hit.push(fw)
+      }
+    })
+    return hit
+  }, [diary.textContent, diary.keywords, focusWords])
+
+  const hasFocusHit = hitFocusWords.length > 0
   const today = isToday(diary.timestamp)
 
   return (
-    <View className={styles.diaryCard} onClick={handleClick}>
+    <View
+      className={classnames(styles.diaryCard, hasFocusHit && styles.hasFocusHit)}
+      onClick={handleClick}
+    >
+      {hasFocusHit && (
+        <View className={styles.focusBadge}>
+          <Text className={styles.focusBadgeText}>⚠️ 关注词命中</Text>
+        </View>
+      )}
+
       <View className={styles.cardHeader}>
         <View className={styles.dateInfo}>
           <Text className={styles.dateText}>
@@ -45,7 +71,12 @@ const DiaryCard: React.FC<DiaryCardProps> = ({ diary, onClick }) => {
 
       <View className={styles.cardFooter}>
         <View className={styles.tags}>
-          {diary.keywords.slice(0, 3).map((keyword, index) => (
+          {hasFocusHit && hitFocusWords.slice(0, 2).map((fw, i) => (
+            <Text key={`fw-${i}`} className={classnames(styles.tag, styles.focusTag)}>
+              {fw}
+            </Text>
+          ))}
+          {diary.keywords.slice(0, hasFocusHit ? 1 : 3).map((keyword, index) => (
             <Text key={index} className={styles.tag}>
               {keyword}
             </Text>

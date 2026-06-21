@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react'
-import { View, Text } from '@tarojs/components'
+import { View, Text, Input } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import styles from './index.module.scss'
 import classnames from 'classnames'
 import SettingItem from '@/components/SettingItem'
 import { useSettings } from '@/store/settings'
+
+const defaultFocusWordOptions = ['血压', '睡眠', '吃药', '散步', '孙子', '身体', '心情', '吃饭', '锻炼', '看病']
 
 const FamilySettingPage: React.FC = () => {
   const { settings, updateSettings } = useSettings()
@@ -13,6 +15,8 @@ const FamilySettingPage: React.FC = () => {
   const [reminderEnabled, setReminderEnabled] = useState(settings.reminderEnabled)
   const [dialectRecognition, setDialectRecognition] = useState(settings.dialectRecognition)
   const [dialectType, setDialectType] = useState(settings.dialectType)
+  const [focusWords, setFocusWords] = useState<string[]>(settings.focusWords || [])
+  const [newFocusWord, setNewFocusWord] = useState('')
 
   useEffect(() => {
     setReminderTime(settings.reminderTime)
@@ -20,6 +24,7 @@ const FamilySettingPage: React.FC = () => {
     setReminderEnabled(settings.reminderEnabled)
     setDialectRecognition(settings.dialectRecognition)
     setDialectType(settings.dialectType)
+    setFocusWords(settings.focusWords || [])
   }, [settings])
 
   const handleTimeChange = () => {
@@ -48,13 +53,54 @@ const FamilySettingPage: React.FC = () => {
     setDialectType(type)
   }
 
+  const toggleFocusWord = (word: string) => {
+    if (focusWords.includes(word)) {
+      setFocusWords(focusWords.filter(w => w !== word))
+    } else {
+      if (focusWords.length >= 10) {
+        Taro.showToast({
+          title: '最多设置10个关注词',
+          icon: 'none'
+        })
+        return
+      }
+      setFocusWords([...focusWords, word])
+    }
+  }
+
+  const addCustomFocusWord = () => {
+    const word = newFocusWord.trim()
+    if (!word) return
+    if (focusWords.includes(word)) {
+      Taro.showToast({
+        title: '已添加过这个词',
+        icon: 'none'
+      })
+      return
+    }
+    if (focusWords.length >= 10) {
+      Taro.showToast({
+        title: '最多设置10个关注词',
+        icon: 'none'
+      })
+      return
+    }
+    setFocusWords([...focusWords, word])
+    setNewFocusWord('')
+  }
+
+  const removeFocusWord = (word: string) => {
+    setFocusWords(focusWords.filter(w => w !== word))
+  }
+
   const handleSave = () => {
     updateSettings({
       reminderTime,
       fontSize,
       reminderEnabled,
       dialectRecognition,
-      dialectType
+      dialectType,
+      focusWords
     })
     Taro.showToast({
       title: '设置已保存',
@@ -156,6 +202,69 @@ const FamilySettingPage: React.FC = () => {
             ))}
           </View>
         )}
+      </View>
+
+      <View className={styles.section}>
+        <View className={styles.sectionTitle}>
+          ⭐ 常用关注词
+        </View>
+        <Text className={styles.sectionDesc}>
+          设置后，日记中提到这些词会在卡片上特别标注，方便家人快速了解老人状况
+        </Text>
+
+        <View className={styles.focusWordsSelected}>
+          <Text className={styles.focusWordsLabel}>已选择 ({focusWords.length}/10)</Text>
+          <View className={styles.focusWordList}>
+            {focusWords.length === 0 ? (
+              <Text className={styles.focusWordsEmpty}>还没选择关注词</Text>
+            ) : (
+              focusWords.map(word => (
+                <View key={word} className={styles.focusWordSelected}>
+                  <Text className={styles.focusWordSelectedText}>{word}</Text>
+                  <View
+                    className={styles.focusWordRemove}
+                    onClick={() => removeFocusWord(word)}
+                  >
+                    <Text>✕</Text>
+                  </View>
+                </View>
+              ))
+            )}
+          </View>
+        </View>
+
+        <View className={styles.focusWordsSuggest}>
+          <Text className={styles.focusWordsLabel}>推荐关注词</Text>
+          <View className={styles.focusWordList}>
+            {defaultFocusWordOptions.map(word => (
+              <View
+                key={word}
+                className={classnames(
+                  styles.focusWordSuggest,
+                  focusWords.includes(word) && styles.active
+                )}
+                onClick={() => toggleFocusWord(word)}
+              >
+                <Text>{focusWords.includes(word) ? '✓ ' : ''}{word}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        <View className={styles.focusWordAdd}>
+          <Input
+            className={styles.focusWordInput}
+            placeholder='输入自定义关注词'
+            value={newFocusWord}
+            onInput={(e) => setNewFocusWord(e.detail.value)}
+            confirmType='done'
+            onConfirm={addCustomFocusWord}
+            maxlength={10}
+          />
+          <View className={styles.focusWordAddBtn} onClick={addCustomFocusWord}>
+            <Text className={styles.focusWordAddBtnText}>添加</Text>
+          </View>
+        </View>
       </View>
 
       <View className={styles.privacyReminder}>

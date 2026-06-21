@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { View, Text } from '@tarojs/components'
+import { View, Text, Textarea } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import styles from './index.module.scss'
 import classnames from 'classnames'
@@ -9,15 +9,18 @@ import { speakText, vibrateShort } from '@/utils/audio'
 import { getWeatherByDate } from '@/utils/weather'
 import { generateDiaryContent } from '@/utils/textGenerator'
 import { diaryService } from '@/services/diaryService'
-import type { DiaryEntry } from '@/types/diary'
+import type { DiaryEntry, PageState } from '@/types/diary'
 
 const RecordPage: React.FC = () => {
   const { recordingState, duration, audioPath, startRecording, stopRecording, resetRecording } = useRecorder()
+  const [pageState, setPageState] = useState<PageState>('idle')
+  const [previewDiary, setPreviewDiary] = useState<DiaryEntry | null>(null)
+  const [editText, setEditText] = useState('')
   const [savedDiary, setSavedDiary] = useState<DiaryEntry | null>(null)
   const [currentDate, setCurrentDate] = useState('')
   const [greeting, setGreeting] = useState('晚上好')
   const [isSaving, setIsSaving] = useState(false)
-  const saveTriggered = useRef(false)
+  const previewTriggered = useRef(false)
 
   useEffect(() => {
     updateGreeting()
@@ -25,35 +28,29 @@ const RecordPage: React.FC = () => {
   }, [])
 
   useEffect(() => {
-    if (recordingState === 'stopped' && duration > 0 && !saveTriggered.current) {
-      saveTriggered.current = true
-      performSave()
+    if (recordingState === 'stopped' && !previewTriggered.current) {
+      previewTriggered.current = true
+      handleRecordingStopped()
     }
-  }, [recordingState, duration])
+  }, [recordingState])
 
   const updateGreeting = () => {
     const hour = new Date().getHours()
-    if (hour < 6) {
-      setGreeting('夜深了')
-    } else if (hour < 9) {
-      setGreeting('早上好')
-    } else if (hour < 12) {
-      setGreeting('上午好')
-    } else if (hour < 14) {
-      setGreeting('中午好')
-    } else if (hour < 18) {
-      setGreeting('下午好')
-    } else if (hour < 22) {
-      setGreeting('晚上好')
-    } else {
-      setGreeting('夜深了')
-    }
+    if (hour < 6) setGreeting('夜深了')
+    else if (hour < 9) setGreeting('早上好')
+    else if (hour < 12) setGreeting('上午好')
+    else if (hour < 14) setGreeting('中午好')
+    else if (hour < 18) setGreeting('下午好')
+    else if (hour < 22) setGreeting('晚上好')
+    else setGreeting('夜深了')
   }
 
   const handleStartRecord = () => {
     if (isSaving) return
-    saveTriggered.current = false
+    previewTriggered.current = false
     setSavedDiary(null)
+    setPreviewDiary(null)
+    setPageState('recording')
     vibrateShort()
     startRecording()
   }
@@ -64,38 +61,58 @@ const RecordPage: React.FC = () => {
     stopRecording()
   }
 
-  const performSave = async () => {
+  const handleRecordingStopped = () => {
+    if (duration < diaryService.MIN_RECORD_SECONDS) {
+      setPageState('tooShort')
+      return
+    }
+    generatePreview()
+  }
+
+  const generatePreview = () => {
+    const now = Date.now()
+    const dateStr = formatDate(now)
+    const weather = getWeatherByDate(dateStr)
+    const seed = `${now}_${duration}`
+    const content = generateDiaryContent(seed, duration)
+
+    const diary: DiaryEntry = {
+      id: `diary_${now}`,
+      date: dateStr,
+      timestamp: now,
+      audioPath: audioPath || '',
+      audioDuration: duration,
+      textContent: content.text,
+      keywords: content.keywords,
+      weather: weather.name,
+      weatherIcon: weather.icon,
+      mood: content.mood,
+      isShared: false
+    }
+
+    setPreviewDiary(diary)
+    setEditText(content.text)
+    setPageState('preview')
+  }
+
+  const handleSave = async () => {
+    if (!previewDiary || isSaving) return
     setIsSaving(true)
 
     try {
-      const now = Date.now()
-      const dateStr = formatDate(now)
-      const weather = getWeatherByDate(dateStr)
-
-      const seed = `${now}_${duration}`
-      const content = generateDiaryContent(seed, duration)
-
-      const diary: DiaryEntry = {
-        id: `diary_${now}`,
-        date: dateStr,
-        timestamp: now,
-        audioPath: audioPath || '',
-        audioDuration: duration,
-        textContent: content.text,
-        keywords: content.keywords,
-        weather: weather.name,
-        weatherIcon: weather.icon,
-        mood: content.mood,
-        isShared: false
+      const updatedDiary: DiaryEntry = {
+        ...previewDiary,
+        textContent: editText.trim() || previewDiary.textContent
       }
 
-      await diaryService.saveDiary(diary)
-      setSavedDiary(diary)
+      await diaryService.saveDiary(updatedDiary)
+      setSavedDiary(updatedDiary)
+      setPageState('saved')
 
       try {
         speakText('日记已保存，晚安好梦')
       } catch {
-        // ignore speak errors
+        // ignore
       }
 
       Taro.showToast({
@@ -104,13 +121,12 @@ const RecordPage: React.FC = () => {
         duration: 2000
       })
     } catch (error) {
-      console.error('[Record] 保存日记失败', error)
+      console.error('[Record] 保存失败', error)
       Taro.showToast({
         title: '保存失败，请重试',
         icon: 'none',
         duration: 2000
       })
-      saveTriggered.current = false
     } finally {
       setIsSaving(false)
     }
@@ -118,8 +134,11 @@ const RecordPage: React.FC = () => {
 
   const handleRecordAgain = () => {
     setSavedDiary(null)
-    saveTriggered.current = false
+    setPreviewDiary(null)
+    setEditText('')
+    previewTriggered.current = false
     resetRecording()
+    setPageState('idle')
   }
 
   const handleViewDiary = () => {
@@ -130,17 +149,25 @@ const RecordPage: React.FC = () => {
     }
   }
 
-  return (
-    <View className={styles.page}>
-      <View className={styles.header}>
-        <Text className={styles.greeting}>{greeting}</Text>
-        <Text className={styles.subGreeting}>今天过得怎么样？</Text>
-        <View className={styles.dateInfo}>
-          <Text>{currentDate} {getWeekDay(Date.now())}</Text>
-        </View>
-      </View>
+  const handleBackToRecord = () => {
+    setPageState('idle')
+    setPreviewDiary(null)
+    setEditText('')
+    previewTriggered.current = false
+    resetRecording()
+  }
 
-      {!savedDiary && recordingState === 'idle' && !isSaving && (
+  if (pageState === 'idle') {
+    return (
+      <View className={styles.page}>
+        <View className={styles.header}>
+          <Text className={styles.greeting}>{greeting}</Text>
+          <Text className={styles.subGreeting}>今天过得怎么样？</Text>
+          <View className={styles.dateInfo}>
+            <Text>{currentDate} {getWeekDay(Date.now())}</Text>
+          </View>
+        </View>
+
         <View className={styles.recordingSection}>
           <View className={styles.recordButton} onClick={handleStartRecord}>
             <Text className={styles.recordIcon}>🎤</Text>
@@ -151,9 +178,20 @@ const RecordPage: React.FC = () => {
             系统会自动帮您整理好
           </Text>
         </View>
-      )}
+      </View>
+    )
+  }
 
-      {recordingState === 'recording' && (
+  if (pageState === 'recording') {
+    return (
+      <View className={styles.page}>
+        <View className={styles.header}>
+          <Text className={styles.greeting}>正在录音</Text>
+          <View className={styles.dateInfo}>
+            <Text>{currentDate} {getWeekDay(Date.now())}</Text>
+          </View>
+        </View>
+
         <View className={styles.recordingSection}>
           <View
             className={classnames(styles.recordButton, styles.recording)}
@@ -166,20 +204,138 @@ const RecordPage: React.FC = () => {
           <Text className={styles.timer}>{formatTime(duration)}</Text>
           <Text className={styles.tipText}>
             {'慢慢说，不用着急\n'}
-            把今天的想法都说出来吧
+            说完后点一下按钮就停了
           </Text>
         </View>
-      )}
+      </View>
+    )
+  }
 
-      {isSaving && (
-        <View className={styles.recordingSection}>
-          <Text className={styles.statusText} style={{ color: '#FF8C42' }}>
-            正在保存日记...
+  if (pageState === 'tooShort') {
+    return (
+      <View className={styles.page}>
+        <View className={styles.header}>
+          <Text className={styles.greeting}>录音太短啦</Text>
+          <Text className={styles.subGreeting}>
+            只有 {duration} 秒，还不够呢
           </Text>
         </View>
-      )}
 
-      {savedDiary && recordingState === 'stopped' && !isSaving && (
+        <View className={styles.tooShortSection}>
+          <Text className={styles.tooShortIcon}>⏰</Text>
+          <Text className={styles.tooShortTitle}>说得有点快哦</Text>
+          <Text className={styles.tooShortDesc}>
+            {'至少说 3 秒钟才能保存呢\n'}
+            要不咱们再录一次？慢慢说
+          </Text>
+
+          <View className={styles.actionButtons}>
+            <View
+              className={classnames(styles.actionBtn, styles.secondary)}
+              onClick={handleBackToRecord}
+            >
+              <Text className={classnames(styles.actionBtnText, styles.secondary)}>
+                返回
+              </Text>
+            </View>
+            <View
+              className={classnames(styles.actionBtn, styles.primary)}
+              onClick={handleStartRecord}
+            >
+              <Text className={classnames(styles.actionBtnText, styles.primary)}>
+                再录一次
+              </Text>
+            </View>
+          </View>
+        </View>
+      </View>
+    )
+  }
+
+  if (pageState === 'preview' && previewDiary) {
+    return (
+      <View className={styles.page}>
+        <View className={styles.header}>
+          <Text className={styles.greeting}>确认日记内容</Text>
+          <Text className={styles.subGreeting}>
+            系统帮您整理好了，可以改一改再保存
+          </Text>
+        </View>
+
+        <View className={styles.previewSection}>
+          <View className={styles.previewInfo}>
+            <View className={styles.infoRow}>
+              <Text className={styles.infoLabel}>日期</Text>
+              <Text className={styles.infoValue}>{previewDiary.date}</Text>
+            </View>
+            <View className={styles.infoRow}>
+              <Text className={styles.infoLabel}>天气</Text>
+              <Text className={styles.infoValue}>
+                {previewDiary.weatherIcon} {previewDiary.weather}
+              </Text>
+            </View>
+            <View className={styles.infoRow}>
+              <Text className={styles.infoLabel}>心情</Text>
+              <Text className={styles.infoValue}>{previewDiary.mood}</Text>
+            </View>
+            <View className={styles.infoRow}>
+              <Text className={styles.infoLabel}>录音时长</Text>
+              <Text className={styles.infoValue}>
+                {formatTime(previewDiary.audioDuration)}
+              </Text>
+            </View>
+          </View>
+
+          <View className={styles.editBox}>
+            <Text className={styles.editTitle}>📝 文字内容（可以改）</Text>
+            <Textarea
+              className={styles.editTextarea}
+              value={editText}
+              onInput={(e) => setEditText(e.detail.value)}
+              placeholder='在这里修改文字内容...'
+              maxlength={500}
+              autoHeight
+            />
+            <Text className={styles.editHint}>
+              字数：{editText.length} / 500
+            </Text>
+          </View>
+
+          <View className={styles.previewKeywords}>
+            <Text className={styles.keywordsLabel}>🏷️ 关键词</Text>
+            <View className={styles.keywordList}>
+              {previewDiary.keywords.map((kw, i) => (
+                <Text key={i} className={styles.keywordTag}>{kw}</Text>
+              ))}
+            </View>
+          </View>
+
+          <View className={styles.actionButtons}>
+            <View
+              className={classnames(styles.actionBtn, styles.secondary)}
+              onClick={handleRecordAgain}
+            >
+              <Text className={classnames(styles.actionBtnText, styles.secondary)}>
+                重新录
+              </Text>
+            </View>
+            <View
+              className={classnames(styles.actionBtn, styles.primary, isSaving && styles.disabled)}
+              onClick={handleSave}
+            >
+              <Text className={classnames(styles.actionBtnText, styles.primary)}>
+                {isSaving ? '保存中...' : '保存日记'}
+              </Text>
+            </View>
+          </View>
+        </View>
+      </View>
+    )
+  }
+
+  if (pageState === 'saved' && savedDiary) {
+    return (
+      <View className={styles.page}>
         <View className={styles.savedSection}>
           <Text className={styles.savedIcon}>✅</Text>
           <Text className={styles.savedTitle}>日记已保存</Text>
@@ -202,7 +358,9 @@ const RecordPage: React.FC = () => {
             </View>
             <View className={styles.infoRow}>
               <Text className={styles.infoLabel}>时长</Text>
-              <Text className={styles.infoValue}>{formatTime(savedDiary.audioDuration)}</Text>
+              <Text className={styles.infoValue}>
+                {formatTime(savedDiary.audioDuration)}
+              </Text>
             </View>
             <View className={styles.infoRow}>
               <Text className={styles.infoLabel}>关键词</Text>
@@ -218,7 +376,7 @@ const RecordPage: React.FC = () => {
               onClick={handleRecordAgain}
             >
               <Text className={classnames(styles.actionBtnText, styles.secondary)}>
-                重新记录
+                再记一篇
               </Text>
             </View>
             <View
@@ -231,7 +389,13 @@ const RecordPage: React.FC = () => {
             </View>
           </View>
         </View>
-      )}
+      </View>
+    )
+  }
+
+  return (
+    <View className={styles.page}>
+      <Text>加载中...</Text>
     </View>
   )
 }

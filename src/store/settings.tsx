@@ -8,7 +8,8 @@ const defaultSettings: AppSettings = {
   reminderEnabled: true,
   dialectRecognition: false,
   dialectType: 'cantonese',
-  privacyMode: true
+  privacyMode: true,
+  focusWords: ['血压', '睡眠', '吃药']
 }
 
 interface SettingsContextType {

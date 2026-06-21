@@ -24,4 +24,4 @@ export interface AppSettings {
 
 export type RecordingState = 'idle' | 'recording' | 'paused' | 'stopped'
 
-export type PageState = 'idle' | 'recording' | 'preview' | 'saved' | 'tooShort'
+export type PageState = 'idle' | 'recording' | 'selectingTopic' | 'preview' | 'saved' | 'tooShort'

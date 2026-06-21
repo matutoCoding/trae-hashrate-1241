@@ -320,3 +320,42 @@
   padding: $spacing-sm $spacing-md;
   border-radius: $radius-button;
 }
+
+.topicSection {
+  max-height: calc(100vh - 360rpx);
+}
+
+.topicGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: $spacing-md;
+  margin-bottom: $spacing-lg;
+}
+
+.topicCard {
+  background: $color-bg-card;
+  border-radius: $radius-lg;
+  padding: $spacing-lg $spacing-md;
+  text-align: center;
+  box-shadow: $shadow-card;
+  border: 4rpx solid transparent;
+  transition: all $transition-base;
+
+  &:active {
+    border-color: $color-primary;
+    background: rgba(255, 140, 66, 0.05);
+    transform: scale(0.98);
+  }
+}
+
+.topicEmoji {
+  font-size: 64rpx;
+  display: block;
+  margin-bottom: $spacing-sm;
+}
+
+.topicLabel {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}

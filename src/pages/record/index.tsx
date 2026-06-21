@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { View, Text, Textarea } from '@tarojs/components'
+import { View, Text, Textarea, ScrollView } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import styles from './index.module.scss'
 import classnames from 'classnames'
@@ -11,19 +11,19 @@ import { diaryService } from '@/services/diaryService'
 import { extractKeywordsFromText } from '@/utils/textGenerator'
 import type { DiaryEntry, PageState } from '@/types/diary'
 
-const HINT_KEYWORD_POOL = [
-  ['身体', '血压', '散步', '吃药'],
-  ['孙子', '孩子', '家人', '视频'],
-  ['散步', '公园', '走路', '锻炼'],
-  ['吃饭', '做饭', '菜', '老伴'],
-  ['心情', '开心', '高兴', '幸福'],
-  ['天气', '晴天', '太阳', '凉爽'],
-  ['朋友', '老邻居', '聊天', '下棋'],
-  ['睡眠', '睡觉', '早睡', '休息'],
-  ['吃药', '药', '保健品', '血压'],
-  ['回忆', '以前', '年轻', '过去'],
-  ['感恩', '珍惜', '感谢', '知足'],
-  ['期待', '希望', '明天', '盼着']
+const TOPIC_OPTIONS = [
+  { emoji: '💪', label: '身体/健康', hintKeywords: ['身体', '血压', '散步', '吃药'] },
+  { emoji: '👨‍👩‍👧‍👦', label: '家人/孙子', hintKeywords: ['孙子', '孩子', '家人', '视频'] },
+  { emoji: '🚶', label: '散步/锻炼', hintKeywords: ['散步', '公园', '走路', '锻炼'] },
+  { emoji: '🍚', label: '吃饭/做饭', hintKeywords: ['吃饭', '做饭', '菜', '老伴'] },
+  { emoji: '😊', label: '心情/感受', hintKeywords: ['心情', '开心', '高兴', '幸福'] },
+  { emoji: '☁️', label: '天气/环境', hintKeywords: ['天气', '晴天', '太阳', '凉爽'] },
+  { emoji: '👥', label: '朋友/邻居', hintKeywords: ['朋友', '老邻居', '聊天', '下棋'] },
+  { emoji: '😴', label: '睡眠/休息', hintKeywords: ['睡眠', '睡觉', '早睡', '休息'] },
+  { emoji: '💊', label: '吃药/看病', hintKeywords: ['吃药', '药', '保健品', '血压'] },
+  { emoji: '📖', label: '回忆/过去', hintKeywords: ['回忆', '以前', '年轻', '过去'] },
+  { emoji: '🙏', label: '感恩/知足', hintKeywords: ['感恩', '珍惜', '感谢', '知足'] },
+  { emoji: '✨', label: '期待/明天', hintKeywords: ['期待', '希望', '明天', '盼着'] }
 ]
 
 const RecordPage: React.FC = () => {
@@ -35,6 +35,7 @@ const RecordPage: React.FC = () => {
   const [currentDate, setCurrentDate] = useState('')
   const [greeting, setGreeting] = useState('晚上好')
   const [isSaving, setIsSaving] = useState(false)
+  const [selectedTopic, setSelectedTopic] = useState<typeof TOPIC_OPTIONS[0] | null>(null)
   const previewTriggered = useRef(false)
 
   useEffect(() => {
@@ -81,19 +82,19 @@ const RecordPage: React.FC = () => {
       setPageState('tooShort')
       return
     }
-    generatePreview()
+    setPageState('selectingTopic')
   }
 
-  const generatePreview = () => {
+  const handleTopicSelect = (topic: typeof TOPIC_OPTIONS[0]) => {
+    setSelectedTopic(topic)
+    generatePreview(topic.hintKeywords)
+  }
+
+  const generatePreview = (hintKeywords?: string[]) => {
     const now = Date.now()
     const dateStr = formatDate(now)
     const weather = getWeatherByDate(dateStr)
     const seed = `${now}_${duration}`
-
-    const poolIndex = Math.floor(Math.random() * HINT_KEYWORD_POOL.length)
-    const hintGroup = HINT_KEYWORD_POOL[poolIndex]
-    const numHints = Math.max(1, Math.min(2, Math.floor(duration / 20) + 1))
-    const hintKeywords = hintGroup.slice(0, numHints)
 
     const content = diaryService.generatePreviewContent(seed, duration, hintKeywords)
 
@@ -274,6 +275,47 @@ const RecordPage: React.FC = () => {
             </View>
           </View>
         </View>
+      </View>
+    )
+  }
+
+  if (pageState === 'selectingTopic') {
+    return (
+      <View className={styles.page}>
+        <View className={styles.header}>
+          <Text className={styles.greeting}>刚才聊的是什么？</Text>
+          <Text className={styles.subGreeting}>
+            点一下，我好帮您整理成日记
+          </Text>
+        </View>
+
+        <ScrollView scrollY className={styles.topicSection}>
+          <View className={styles.topicGrid}>
+            {TOPIC_OPTIONS.map((topic, index) => (
+              <View
+                key={index}
+                className={styles.topicCard}
+                onClick={() => handleTopicSelect(topic)}
+              >
+                <Text className={styles.topicEmoji}>{topic.emoji}</Text>
+                <Text className={styles.topicLabel}>{topic.label}</Text>
+              </View>
+            ))}
+          </View>
+
+          <View style={{ height: '40rpx' }} />
+
+          <View className={styles.actionButtons}>
+            <View
+              className={classnames(styles.actionBtn, styles.secondary)}
+              onClick={handleRecordAgain}
+            >
+              <Text className={classnames(styles.actionBtnText, styles.secondary)}>
+                重新录
+              </Text>
+            </View>
+          </View>
+        </ScrollView>
       </View>
     )
   }

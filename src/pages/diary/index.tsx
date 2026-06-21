@@ -42,6 +42,12 @@ const DiaryPage: React.FC = () => {
     loadDiaries()
   }, [loadDiaries])
 
+  useEffect(() => {
+    if (searchKeyword.trim()) {
+      doSearch(searchKeyword)
+    }
+  }, [selectedMonth])
+
   useDidShow(() => {
     loadDiaries()
     if (searchKeyword.trim()) {

@@ -210,12 +210,21 @@ export const diaryService = {
       d.keywords.forEach(kw => {
         const lower = kw.toLowerCase()
         topicCount.set(kw, (topicCount.get(kw) || 0) + 1)
+      })
 
-        focusWords.forEach(fw => {
-          if (lower.includes(fw.toLowerCase()) || fw.toLowerCase().includes(lower)) {
-            focusCount.set(fw, (focusCount.get(fw) || 0) + 1)
-          }
+      focusWords.forEach(fw => {
+        const fwLower = fw.toLowerCase()
+        const textLower = d.textContent.toLowerCase()
+        const keywordMatch = d.keywords.some(kw => {
+          const kwLower = kw.toLowerCase()
+          return kwLower.includes(fwLower) || fwLower.includes(kwLower)
         })
+        const textMatch = textLower.includes(fwLower)
+
+        if (keywordMatch || textMatch) {
+          const currentCount = focusCount.get(fw) || 0
+          focusCount.set(fw, currentCount + 1)
+        }
       })
     })
 

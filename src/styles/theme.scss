@@ -1,0 +1,36 @@
+// ============================================
+// 主题配色变量 - 适老化睡前语音日记
+// ============================================
+
+// 品牌主题色：温暖的橙色调，代表温馨和关怀
+$color-primary: #FF8C42;
+$color-primary-light: #FFB380;
+$color-primary-dark: #E67329;
+
+// 功能色
+$color-success: #4CAF50;
+$color-warning: #FF9800;
+$color-error: #F44336;
+$color-info: #2196F3;
+
+// 背景色
+$color-bg-page: #FFF8F0;
+$color-bg-card: #FFFFFF;
+$color-bg-hover: #FFF0E5;
+
+// 文本色 - 高对比度，适合老年人阅读
+$color-text-primary: #2D1F14;
+$color-text-secondary: #6B5344;
+$color-text-tertiary: #A08978;
+$color-text-disabled: #C9B8AA;
+$color-text-white: #FFFFFF;
+
+// 边框色
+$color-border: #F0E6DD;
+$color-divider: #F5EDE6;
+
+// 适老化专用变量
+$font-size-super: 56rpx;
+$font-size-huge: 48rpx;
+$font-size-big: 40rpx;
+$button-huge: 200rpx;

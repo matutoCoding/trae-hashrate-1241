@@ -1,0 +1,198 @@
+import React, { useState, useEffect, useMemo } from 'react'
+import { View, Text, ScrollView } from '@tarojs/components'
+import Taro from '@tarojs/taro'
+import styles from './index.module.scss'
+import classnames from 'classnames'
+import DiaryCard from '@/components/DiaryCard'
+import { mockDiaries } from '@/data/mockDiaries'
+import type { DiaryEntry } from '@/types/diary'
+import { getMonthKey, getWeekDay, isToday } from '@/utils/date'
+
+const DiaryPage: React.FC = () => {
+  const [diaries, setDiaries] = useState<DiaryEntry[]>([])
+  const [currentMonth, setCurrentMonth] = useState(getMonthKey(Date.now()))
+  const [viewMode, setViewMode] = useState<'card' | 'text'>('card')
+
+  useEffect(() => {
+    loadDiaries()
+  }, [])
+
+  const loadDiaries = async () => {
+    try {
+      const stored = await Taro.getStorageSync('diaries')
+      if (stored && stored.length > 0) {
+        setDiaries([...stored, ...mockDiaries])
+      } else {
+        setDiaries(mockDiaries)
+      }
+    } catch (error) {
+      console.error('[Diary] 加载日记失败', error)
+      setDiaries(mockDiaries)
+    }
+  }
+
+  const monthDiaries = useMemo(() => {
+    return diaries.filter(diary => getMonthKey(diary.timestamp) === currentMonth)
+  }, [diaries, currentMonth])
+
+  const monthStats = useMemo(() => {
+    const monthStr = currentMonth
+    const monthDiaryList = diaries.filter(d => getMonthKey(d.timestamp) === monthStr)
+    const totalDuration = monthDiaryList.reduce((sum, d) => sum + d.audioDuration, 0)
+    return {
+      count: monthDiaryList.length,
+      totalDuration: Math.floor(totalDuration / 60)
+    }
+  }, [diaries, currentMonth])
+
+  const availableMonths = useMemo(() => {
+    const months = new Set<string>()
+    diaries.forEach(d => months.add(getMonthKey(d.timestamp)))
+    return Array.from(months).sort((a, b) => b.localeCompare(a))
+  }, [diaries])
+
+  const currentMonthIndex = availableMonths.indexOf(currentMonth)
+  const canGoPrev = currentMonthIndex < availableMonths.length - 1
+  const canGoNext = currentMonthIndex > 0
+
+  const handlePrevMonth = () => {
+    if (canGoPrev) {
+      setCurrentMonth(availableMonths[currentMonthIndex + 1])
+    }
+  }
+
+  const handleNextMonth = () => {
+    if (canGoNext) {
+      setCurrentMonth(availableMonths[currentMonthIndex - 1])
+    }
+  }
+
+  const formatMonthDisplay = (monthKey: string): string => {
+    const [year, month] = monthKey.split('-')
+    return `${year}年${parseInt(month)}月`
+  }
+
+  const renderCardView = () => {
+    if (monthDiaries.length === 0) {
+      return renderEmptyState()
+    }
+
+    return (
+      <View className={styles.diaryList}>
+        {monthDiaries.map(diary => (
+          <DiaryCard key={diary.id} diary={diary} />
+        ))}
+      </View>
+    )
+  }
+
+  const renderTextView = () => {
+    if (monthDiaries.length === 0) {
+      return renderEmptyState()
+    }
+
+    return (
+      <View className={styles.bigTextList}>
+        {monthDiaries.map(diary => (
+          <View
+            key={diary.id}
+            className={styles.bigTextItem}
+            onClick={() => {
+              Taro.navigateTo({
+                url: `/pages/diary-detail/index?id=${diary.id}`
+              })
+            }}
+          >
+            <Text className={styles.bigTextDate}>
+              {isToday(diary.timestamp) ? '今天' : diary.date.split('-').slice(1).join('/')}
+              {' '}{getWeekDay(diary.timestamp)}
+              {' '}{diary.weatherIcon}
+            </Text>
+            <Text className={styles.bigTextContent}>
+              {diary.textContent.length > 60
+                ? diary.textContent.slice(0, 60) + '...'
+                : diary.textContent
+              }
+            </Text>
+          </View>
+        ))}
+      </View>
+    )
+  }
+
+  const renderEmptyState = () => (
+    <View className={styles.emptyState}>
+      <Text className={styles.emptyIcon}>📔</Text>
+      <Text className={styles.emptyTitle}>这个月还没有日记</Text>
+      <Text className={styles.emptyDesc}>
+        点击下方"说日记"
+        {'\n'}
+        开始记录今天的心情吧
+      </Text>
+    </View>
+  )
+
+  return (
+    <View className={styles.page}>
+      <View className={styles.monthSelector}>
+        <View
+          className={classnames(styles.monthNav, !canGoPrev && styles.disabled)}
+          onClick={handlePrevMonth}
+        >
+          <Text>‹</Text>
+        </View>
+        <View className={styles.monthDisplay}>
+          <Text className={styles.monthText}>{formatMonthDisplay(currentMonth)}</Text>
+          <Text className={styles.diaryCount}>共 {monthStats.count} 篇日记</Text>
+        </View>
+        <View
+          className={classnames(styles.monthNav, !canGoNext && styles.disabled)}
+          onClick={handleNextMonth}
+        >
+          <Text>›</Text>
+        </View>
+      </View>
+
+      <View className={styles.statsCard}>
+        <Text className={styles.statsTitle}>本月统计</Text>
+        <View className={styles.statsContent}>
+          <View className={styles.statItem}>
+            <Text className={styles.statNumber}>{monthStats.count}</Text>
+            <Text className={styles.statLabel}>篇日记</Text>
+          </View>
+          <View className={styles.statItem}>
+            <Text className={styles.statNumber}>{monthStats.totalDuration}</Text>
+            <Text className={styles.statLabel}>分钟</Text>
+          </View>
+          <View className={styles.statItem}>
+            <Text className={styles.statNumber}>
+              {monthStats.count > 0 ? Math.round(monthStats.totalDuration / monthStats.count) : 0}
+            </Text>
+            <Text className={styles.statLabel}>平均时长</Text>
+          </View>
+        </View>
+      </View>
+
+      <View className={styles.viewToggle}>
+        <View
+          className={classnames(styles.toggleItem, viewMode === 'card' && styles.active)}
+          onClick={() => setViewMode('card')}
+        >
+          <Text>卡片模式</Text>
+        </View>
+        <View
+          className={classnames(styles.toggleItem, viewMode === 'text' && styles.active)}
+          onClick={() => setViewMode('text')}
+        >
+          <Text>大字模式</Text>
+        </View>
+      </View>
+
+      <ScrollView scrollY>
+        {viewMode === 'card' ? renderCardView() : renderTextView()}
+      </ScrollView>
+    </View>
+  )
+}
+
+export default DiaryPage

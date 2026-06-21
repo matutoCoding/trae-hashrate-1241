@@ -1,0 +1,69 @@
+@use '@/styles/variables.scss' as *;
+
+.bigButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: $radius-button;
+  transition: all $transition-base;
+  cursor: pointer;
+
+  &:active {
+    opacity: 0.9;
+    transform: scale(0.98);
+  }
+
+  &.disabled {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+
+  &.primary {
+    background: linear-gradient(135deg, $color-primary 0%, $color-primary-light 100%);
+    box-shadow: 0 8rpx 24rpx rgba(255, 140, 66, 0.4);
+  }
+
+  &.success {
+    background: linear-gradient(135deg, $color-success 0%, #66BB6A 100%);
+    box-shadow: 0 8rpx 24rpx rgba(76, 175, 80, 0.4);
+  }
+
+  &.warning {
+    background: linear-gradient(135deg, $color-warning 0%, #FFB74D 100%);
+    box-shadow: 0 8rpx 24rpx rgba(255, 152, 0, 0.4);
+  }
+
+  &.normal {
+    width: 400rpx;
+    height: 120rpx;
+  }
+
+  &.large {
+    width: 500rpx;
+    height: 160rpx;
+  }
+
+  &.huge {
+    width: 600rpx;
+    height: 200rpx;
+  }
+}
+
+.buttonContent {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.buttonText {
+  font-size: $font-size-xl;
+  font-weight: $font-weight-semibold;
+  color: $color-text-white;
+}
+
+.buttonSubText {
+  font-size: $font-size-sm;
+  color: rgba(255, 255, 255, 0.85);
+  margin-top: $spacing-xs;
+}

@@ -1,0 +1,235 @@
+@use '@/styles/variables.scss' as *;
+
+.page {
+  min-height: 100vh;
+  background: linear-gradient(180deg, #FFF0E0 0%, $color-bg-page 100%);
+  padding: $page-padding;
+  padding-top: $spacing-xl;
+  box-sizing: border-box;
+}
+
+.header {
+  text-align: center;
+  margin-bottom: $spacing-xl * 2;
+}
+
+.greeting {
+  font-size: $font-size-xxl;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+  margin-bottom: $spacing-sm;
+}
+
+.subGreeting {
+  font-size: $font-size-lg;
+  color: $color-text-secondary;
+}
+
+.dateInfo {
+  font-size: $font-size-md;
+  color: $color-text-tertiary;
+  margin-top: $spacing-md;
+}
+
+.recordingSection {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 600rpx;
+}
+
+.recordButton {
+  width: 360rpx;
+  height: 360rpx;
+  border-radius: 50%;
+  background: linear-gradient(135deg, $color-primary 0%, $color-primary-light 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 16rpx 48rpx rgba(255, 140, 66, 0.4);
+  transition: all $transition-base;
+  cursor: pointer;
+
+  &:active {
+    transform: scale(0.95);
+    box-shadow: 0 8rpx 24rpx rgba(255, 140, 66, 0.3);
+  }
+
+  &.recording {
+    background: linear-gradient(135deg, $color-error 0%, #FF6B6B 100%);
+    box-shadow: 0 16rpx 48rpx rgba(244, 67, 54, 0.4);
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+}
+
+@keyframes pulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+}
+
+.recordIcon {
+  font-size: 80rpx;
+  margin-bottom: $spacing-sm;
+}
+
+.recordText {
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+  color: $color-text-white;
+}
+
+.statusText {
+  margin-top: $spacing-xl;
+  font-size: $font-size-xxl;
+  font-weight: $font-weight-bold;
+  color: $color-text-primary;
+  text-align: center;
+}
+
+.timer {
+  margin-top: $spacing-md;
+  font-size: $font-size-super;
+  font-weight: $font-weight-bold;
+  color: $color-primary;
+  text-align: center;
+  font-family: 'Courier New', monospace;
+}
+
+.tipText {
+  margin-top: $spacing-xl;
+  font-size: $font-size-md;
+  color: $color-text-tertiary;
+  text-align: center;
+  line-height: $line-height-loose;
+}
+
+.stopButton {
+  margin-top: $spacing-xl * 2;
+  width: 320rpx;
+  height: 100rpx;
+  border-radius: $radius-button;
+  background: $color-bg-card;
+  border: 4rpx solid $color-error;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all $transition-base;
+
+  &:active {
+    transform: scale(0.98);
+    background: rgba(244, 67, 54, 0.1);
+  }
+}
+
+.stopButtonText {
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+  color: $color-error;
+}
+
+.savedSection {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 600rpx;
+  text-align: center;
+}
+
+.savedIcon {
+  font-size: 120rpx;
+  margin-bottom: $spacing-lg;
+}
+
+.savedTitle {
+  font-size: $font-size-xxl;
+  font-weight: $font-weight-bold;
+  color: $color-success;
+  margin-bottom: $spacing-md;
+}
+
+.savedSubtitle {
+  font-size: $font-size-md;
+  color: $color-text-secondary;
+  margin-bottom: $spacing-xl;
+}
+
+.savedInfo {
+  width: 100%;
+  background: $color-bg-card;
+  border-radius: $radius-lg;
+  padding: $spacing-lg;
+  margin-bottom: $spacing-xl;
+  box-shadow: $shadow-card;
+}
+
+.infoRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: $spacing-md 0;
+  border-bottom: 1rpx solid $color-divider;
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.infoLabel {
+  font-size: $font-size-md;
+  color: $color-text-tertiary;
+}
+
+.infoValue {
+  font-size: $font-size-md;
+  color: $color-text-primary;
+  font-weight: $font-weight-medium;
+}
+
+.actionButtons {
+  display: flex;
+  gap: $spacing-md;
+  width: 100%;
+}
+
+.actionBtn {
+  flex: 1;
+  height: 100rpx;
+  border-radius: $radius-button;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all $transition-base;
+
+  &:active {
+    transform: scale(0.98);
+  }
+
+  &.primary {
+    background: linear-gradient(135deg, $color-primary 0%, $color-primary-light 100%);
+  }
+
+  &.secondary {
+    background: $color-bg-card;
+    border: 2rpx solid $color-border;
+  }
+}
+
+.actionBtnText {
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+
+  &.primary {
+    color: $color-text-white;
+  }
+
+  &.secondary {
+    color: $color-text-secondary;
+  }
+}

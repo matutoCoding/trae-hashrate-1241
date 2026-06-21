@@ -1,35 +1,34 @@
 import React, { useState, useEffect } from 'react'
 import { View, Text } from '@tarojs/components'
-import Taro from '@tarojs/taro'
+import Taro, { useDidShow } from '@tarojs/taro'
 import styles from './index.module.scss'
 import SettingItem from '@/components/SettingItem'
 import { useSettings } from '@/store/settings'
-import { mockDiaries } from '@/data/mockDiaries'
+import { diaryService } from '@/services/diaryService'
 
 const MinePage: React.FC = () => {
   const { settings, updateSettings } = useSettings()
   const [totalDiaries, setTotalDiaries] = useState(0)
   const [totalDays, setTotalDays] = useState(0)
 
-  useEffect(() => {
-    loadStats()
-  }, [])
-
   const loadStats = async () => {
     try {
-      const stored = await Taro.getStorageSync('diaries')
-      const allDiaries = stored && stored.length > 0
-        ? [...stored, ...mockDiaries]
-        : mockDiaries
-
+      const allDiaries = await diaryService.getAllDiaries()
       setTotalDiaries(allDiaries.length)
-
       const uniqueDays = new Set(allDiaries.map(d => d.date))
       setTotalDays(uniqueDays.size)
     } catch (error) {
       console.error('[Mine] 加载统计失败', error)
     }
   }
+
+  useEffect(() => {
+    loadStats()
+  }, [])
+
+  useDidShow(() => {
+    loadStats()
+  })
 
   const handleFamilySetting = () => {
     Taro.navigateTo({
@@ -96,7 +95,7 @@ const MinePage: React.FC = () => {
             <Text className={styles.statLabel}>天坚持</Text>
           </View>
           <View className={styles.statItem}>
-            <Text className={styles.statNumber}>7</Text>
+            <Text className={styles.statNumber}>{Math.min(totalDays, 7)}</Text>
             <Text className={styles.statLabel}>天连续</Text>
           </View>
         </View>

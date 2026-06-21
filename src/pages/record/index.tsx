@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { View, Text } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import styles from './index.module.scss'
@@ -6,7 +6,9 @@ import classnames from 'classnames'
 import { useRecorder } from '@/hooks/useRecorder'
 import { formatTime, formatDate, getWeekDay } from '@/utils/date'
 import { speakText, vibrateShort } from '@/utils/audio'
-import { getRandomWeather } from '@/utils/weather'
+import { getWeatherByDate } from '@/utils/weather'
+import { generateDiaryContent } from '@/utils/textGenerator'
+import { diaryService } from '@/services/diaryService'
 import type { DiaryEntry } from '@/types/diary'
 
 const RecordPage: React.FC = () => {
@@ -14,11 +16,20 @@ const RecordPage: React.FC = () => {
   const [savedDiary, setSavedDiary] = useState<DiaryEntry | null>(null)
   const [currentDate, setCurrentDate] = useState('')
   const [greeting, setGreeting] = useState('晚上好')
+  const [isSaving, setIsSaving] = useState(false)
+  const saveTriggered = useRef(false)
 
   useEffect(() => {
     updateGreeting()
     setCurrentDate(formatDate(Date.now()))
   }, [])
+
+  useEffect(() => {
+    if (recordingState === 'stopped' && duration > 0 && !saveTriggered.current) {
+      saveTriggered.current = true
+      performSave()
+    }
+  }, [recordingState, duration])
 
   const updateGreeting = () => {
     const hour = new Date().getHours()
@@ -40,51 +51,53 @@ const RecordPage: React.FC = () => {
   }
 
   const handleStartRecord = () => {
+    if (isSaving) return
+    saveTriggered.current = false
+    setSavedDiary(null)
     vibrateShort()
     startRecording()
   }
 
   const handleStopRecord = () => {
+    if (isSaving) return
     vibrateShort()
     stopRecording()
   }
 
-  useEffect(() => {
-    if (recordingState === 'stopped' && duration > 0) {
-      saveDiary()
-    }
-  }, [recordingState])
-
-  const saveDiary = async () => {
-    const weather = getRandomWeather()
-    const now = Date.now()
-    const dateStr = formatDate(now)
-
-    const keywords = extractKeywords('今天的日记内容')
-    const mockText = generateMockText()
-
-    const diary: DiaryEntry = {
-      id: `diary_${now}`,
-      date: dateStr,
-      timestamp: now,
-      audioPath: audioPath,
-      audioDuration: duration,
-      textContent: mockText,
-      keywords: keywords,
-      weather: weather.name,
-      weatherIcon: weather.icon,
-      mood: '平静',
-      isShared: false
-    }
+  const performSave = async () => {
+    setIsSaving(true)
 
     try {
-      const existingDiaries = await Taro.getStorageSync('diaries') || []
-      const updatedDiaries = [diary, ...existingDiaries]
-      await Taro.setStorageSync('diaries', updatedDiaries)
+      const now = Date.now()
+      const dateStr = formatDate(now)
+      const weather = getWeatherByDate(dateStr)
 
+      const seed = `${now}_${duration}`
+      const content = generateDiaryContent(seed, duration)
+
+      const diary: DiaryEntry = {
+        id: `diary_${now}`,
+        date: dateStr,
+        timestamp: now,
+        audioPath: audioPath || '',
+        audioDuration: duration,
+        textContent: content.text,
+        keywords: content.keywords,
+        weather: weather.name,
+        weatherIcon: weather.icon,
+        mood: content.mood,
+        isShared: false
+      }
+
+      await diaryService.saveDiary(diary)
       setSavedDiary(diary)
 
-      speakText('日记已保存，晚安好梦')
+      try {
+        speakText('日记已保存，晚安好梦')
+      } catch {
+        // ignore speak errors
+      }
+
       Taro.showToast({
         title: '已保存',
         icon: 'success',
@@ -94,27 +107,18 @@ const RecordPage: React.FC = () => {
       console.error('[Record] 保存日记失败', error)
       Taro.showToast({
         title: '保存失败，请重试',
-        icon: 'none'
+        icon: 'none',
+        duration: 2000
       })
+      saveTriggered.current = false
+    } finally {
+      setIsSaving(false)
     }
-  }
-
-  const extractKeywords = (text: string): string[] => {
-    const keywords = ['生活', '日常', '心情']
-    return keywords
-  }
-
-  const generateMockText = (): string => {
-    const texts = [
-      '今天又是美好的一天，做了很多有意义的事情。希望明天也能开开心心的。',
-      '今天身体还不错，心情也很好。晚上早点休息，明天继续加油。',
-      '和家人聊了聊天，感觉很温暖。生活就是这样平平淡淡才是真。'
-    ]
-    return texts[Math.floor(Math.random() * texts.length)]
   }
 
   const handleRecordAgain = () => {
     setSavedDiary(null)
+    saveTriggered.current = false
     resetRecording()
   }
 
@@ -136,14 +140,14 @@ const RecordPage: React.FC = () => {
         </View>
       </View>
 
-      {!savedDiary && recordingState === 'idle' && (
+      {!savedDiary && recordingState === 'idle' && !isSaving && (
         <View className={styles.recordingSection}>
           <View className={styles.recordButton} onClick={handleStartRecord}>
             <Text className={styles.recordIcon}>🎤</Text>
             <Text className={styles.recordText}>开始说日记</Text>
           </View>
           <Text className={styles.tipText}>
-            点击大按钮，说出你的心里话{'\n'}
+            {'点击大按钮，说出你的心里话\n'}
             系统会自动帮您整理好
           </Text>
         </View>
@@ -158,16 +162,24 @@ const RecordPage: React.FC = () => {
             <Text className={styles.recordIcon}>⏺</Text>
             <Text className={styles.recordText}>点击停止</Text>
           </View>
-          <Text className={styles.statusText}>正在记录...</text>
+          <Text className={styles.statusText}>正在记录...</Text>
           <Text className={styles.timer}>{formatTime(duration)}</Text>
           <Text className={styles.tipText}>
-            慢慢说，不用着急{'\n'}
+            {'慢慢说，不用着急\n'}
             把今天的想法都说出来吧
           </Text>
         </View>
       )}
 
-      {savedDiary && recordingState === 'stopped' && (
+      {isSaving && (
+        <View className={styles.recordingSection}>
+          <Text className={styles.statusText} style={{ color: '#FF8C42' }}>
+            正在保存日记...
+          </Text>
+        </View>
+      )}
+
+      {savedDiary && recordingState === 'stopped' && !isSaving && (
         <View className={styles.savedSection}>
           <Text className={styles.savedIcon}>✅</Text>
           <Text className={styles.savedTitle}>日记已保存</Text>
@@ -183,6 +195,10 @@ const RecordPage: React.FC = () => {
               <Text className={styles.infoValue}>
                 {savedDiary.weatherIcon} {savedDiary.weather}
               </Text>
+            </View>
+            <View className={styles.infoRow}>
+              <Text className={styles.infoLabel}>心情</Text>
+              <Text className={styles.infoValue}>{savedDiary.mood}</Text>
             </View>
             <View className={styles.infoRow}>
               <Text className={styles.infoLabel}>时长</Text>

@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect, useMemo, useCallback } from 'react'
 import { View, Text, ScrollView } from '@tarojs/components'
-import Taro from '@tarojs/taro'
+import Taro, { useDidShow } from '@tarojs/taro'
 import styles from './index.module.scss'
 import classnames from 'classnames'
 import DiaryCard from '@/components/DiaryCard'
-import { mockDiaries } from '@/data/mockDiaries'
+import { diaryService } from '@/services/diaryService'
 import type { DiaryEntry } from '@/types/diary'
 import { getMonthKey, getWeekDay, isToday } from '@/utils/date'
 
@@ -12,24 +12,28 @@ const DiaryPage: React.FC = () => {
   const [diaries, setDiaries] = useState<DiaryEntry[]>([])
   const [currentMonth, setCurrentMonth] = useState(getMonthKey(Date.now()))
   const [viewMode, setViewMode] = useState<'card' | 'text'>('card')
+  const [loading, setLoading] = useState(false)
+
+  const loadDiaries = useCallback(async () => {
+    setLoading(true)
+    try {
+      const result = await diaryService.getAllDiaries()
+      setDiaries(result)
+    } catch (error) {
+      console.error('[Diary] 加载日记失败', error)
+      setDiaries([])
+    } finally {
+      setLoading(false)
+    }
+  }, [])
 
   useEffect(() => {
     loadDiaries()
-  }, [])
+  }, [loadDiaries])
 
-  const loadDiaries = async () => {
-    try {
-      const stored = await Taro.getStorageSync('diaries')
-      if (stored && stored.length > 0) {
-        setDiaries([...stored, ...mockDiaries])
-      } else {
-        setDiaries(mockDiaries)
-      }
-    } catch (error) {
-      console.error('[Diary] 加载日记失败', error)
-      setDiaries(mockDiaries)
-    }
-  }
+  useDidShow(() => {
+    loadDiaries()
+  })
 
   const monthDiaries = useMemo(() => {
     return diaries.filter(diary => getMonthKey(diary.timestamp) === currentMonth)
@@ -48,8 +52,11 @@ const DiaryPage: React.FC = () => {
   const availableMonths = useMemo(() => {
     const months = new Set<string>()
     diaries.forEach(d => months.add(getMonthKey(d.timestamp)))
+    if (months.size === 0) {
+      months.add(currentMonth)
+    }
     return Array.from(months).sort((a, b) => b.localeCompare(a))
-  }, [diaries])
+  }, [diaries, currentMonth])
 
   const currentMonthIndex = availableMonths.indexOf(currentMonth)
   const canGoPrev = currentMonthIndex < availableMonths.length - 1
@@ -125,8 +132,7 @@ const DiaryPage: React.FC = () => {
       <Text className={styles.emptyIcon}>📔</Text>
       <Text className={styles.emptyTitle}>这个月还没有日记</Text>
       <Text className={styles.emptyDesc}>
-        点击下方"说日记"
-        {'\n'}
+        {'点击下方"说日记"\n'}
         开始记录今天的心情吧
       </Text>
     </View>
@@ -188,9 +194,15 @@ const DiaryPage: React.FC = () => {
         </View>
       </View>
 
-      <ScrollView scrollY>
-        {viewMode === 'card' ? renderCardView() : renderTextView()}
-      </ScrollView>
+      {loading ? (
+        <View className={styles.loadingMore}>
+          <Text>加载中...</Text>
+        </View>
+      ) : (
+        <ScrollView scrollY enhanced showScrollbar={false}>
+          {viewMode === 'card' ? renderCardView() : renderTextView()}
+        </ScrollView>
+      )}
     </View>
   )
 }

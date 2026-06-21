@@ -3,7 +3,7 @@ import { View, Text, ScrollView } from '@tarojs/components'
 import Taro, { useRouter } from '@tarojs/taro'
 import styles from './index.module.scss'
 import classnames from 'classnames'
-import { mockDiaries } from '@/data/mockDiaries'
+import { diaryService } from '@/services/diaryService'
 import type { DiaryEntry } from '@/types/diary'
 import { formatTime, isToday } from '@/utils/date'
 
@@ -12,23 +12,25 @@ const SharePage: React.FC = () => {
   const [diaries, setDiaries] = useState<DiaryEntry[]>([])
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [shareSuccess, setShareSuccess] = useState(false)
+  const [loading, setLoading] = useState(false)
 
   useEffect(() => {
     loadDiaries()
-    const id = router.params.id
-    if (id) {
-      setSelectedIds([id])
-    }
-  }, [router.params.id])
+  }, [])
 
   const loadDiaries = async () => {
+    setLoading(true)
     try {
-      const stored = await Taro.getStorageSync('diaries') || []
-      const allDiaries = [...stored, ...mockDiaries]
-      setDiaries(allDiaries)
+      const result = await diaryService.getAllDiaries()
+      setDiaries(result.slice(0, 20))
+      const id = router.params.id
+      if (id && result.some(d => d.id === id)) {
+        setSelectedIds([id])
+      }
     } catch (error) {
       console.error('[Share] 加载日记失败', error)
-      setDiaries(mockDiaries)
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -53,7 +55,7 @@ const SharePage: React.FC = () => {
 
     Taro.showActionSheet({
       itemList: ['微信分享', '生成图片', '复制链接'],
-      success: (res) => {
+      success: (_res) => {
         Taro.showLoading({
           title: '分享中...'
         })
@@ -103,52 +105,63 @@ const SharePage: React.FC = () => {
 
       <View className={styles.section}>
         <View className={styles.sectionTitle}>选择要分享的日记</View>
-        <ScrollView scrollY className={styles.diariesList}>
-          {diaries.slice(0, 10).map(diary => (
-            <View
-              key={diary.id}
-              className={classnames(
-                styles.diaryItem,
-                selectedIds.includes(diary.id) && styles.selected
-              )}
-              onClick={() => toggleSelect(diary.id)}
-            >
-              <View
-                className={classnames(
-                  styles.diaryCheckbox,
-                  selectedIds.includes(diary.id) && styles.selected
-                )}
-              >
-                {selectedIds.includes(diary.id) && (
-                  <Text className={styles.checkIcon}>✓</Text>
-                )}
-              </View>
-              <View className={styles.diaryInfo}>
-                <Text className={styles.diaryDate}>
-                  {isToday(diary.timestamp) ? '今天' : diary.date}
-                  {' '}{diary.weatherIcon}
-                </Text>
-                <Text className={styles.diaryPreview}>
-                  {diary.textContent.length > 30
-                    ? diary.textContent.slice(0, 30) + '...'
-                    : diary.textContent
-                  }
-                </Text>
-                <View className={styles.diaryMeta}>
-                  <Text className={styles.metaItem}>
-                    时长 {formatTime(diary.audioDuration)}
-                  </Text>
+        {loading ? (
+          <View style={{ padding: '48rpx', textAlign: 'center' }}>
+            <Text>加载中...</Text>
+          </View>
+        ) : (
+          <>
+            <ScrollView scrollY className={styles.diariesList}>
+              {diaries.map(diary => (
+                <View
+                  key={diary.id}
+                  className={classnames(
+                    styles.diaryItem,
+                    selectedIds.includes(diary.id) && styles.selected
+                  )}
+                  onClick={() => toggleSelect(diary.id)}
+                >
+                  <View
+                    className={classnames(
+                      styles.diaryCheckbox,
+                      selectedIds.includes(diary.id) && styles.selected
+                    )}
+                  >
+                    {selectedIds.includes(diary.id) && (
+                      <Text className={styles.checkIcon}>✓</Text>
+                    )}
+                  </View>
+                  <View className={styles.diaryInfo}>
+                    <Text className={styles.diaryDate}>
+                      {isToday(diary.timestamp) ? '今天' : diary.date}
+                      {' '}{diary.weatherIcon}
+                    </Text>
+                    <Text className={styles.diaryPreview}>
+                      {diary.textContent.length > 30
+                        ? diary.textContent.slice(0, 30) + '...'
+                        : diary.textContent
+                      }
+                    </Text>
+                    <View className={styles.diaryMeta}>
+                      <Text className={styles.metaItem}>
+                        时长 {formatTime(diary.audioDuration)}
+                      </Text>
+                      <Text className={styles.metaItem}>
+                        · {diary.mood}
+                      </Text>
+                    </View>
+                  </View>
                 </View>
-              </View>
+              ))}
+            </ScrollView>
+            <View className={styles.selectedCount}>
+              <Text className={styles.countText}>已选择</Text>
+              <Text className={styles.countNumber}>
+                {selectedIds.length} 篇日记
+              </Text>
             </View>
-          ))}
-        </ScrollView>
-        <View className={styles.selectedCount}>
-          <Text className={styles.countText}>已选择</Text>
-          <Text className={styles.countNumber}>
-            {selectedIds.length} 篇日记
-          </Text>
-        </View>
+          </>
+        )}
       </View>
 
       <View className={styles.section}>

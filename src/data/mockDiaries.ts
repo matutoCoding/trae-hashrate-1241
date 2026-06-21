@@ -3,7 +3,9 @@ import { getWeatherByDate } from '@/utils/weather'
 
 const generateMockDiaries = (): DiaryEntry[] => {
   const diaries: DiaryEntry[] = []
-  const now = Date.now()
+  const baseDate = new Date()
+  baseDate.setHours(21, 30, 0, 0)
+  const baseTimestamp = baseDate.getTime()
   const oneDay = 24 * 60 * 60 * 1000
 
   const contents = [
@@ -33,17 +35,20 @@ const generateMockDiaries = (): DiaryEntry[] => {
     ['下棋', '老友', '生活']
   ]
 
+  const audioDurations = [62, 85, 103, 48, 76, 124, 58, 91, 67, 82]
+
   for (let i = 0; i < 10; i++) {
-    const timestamp = now - i * oneDay * 3
-    const dateStr = new Date(timestamp).toISOString().split('T')[0]
+    const timestamp = baseTimestamp - i * oneDay * 3
+    const dateObj = new Date(timestamp)
+    const dateStr = `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, '0')}-${String(dateObj.getDate()).padStart(2, '0')}`
     const weather = getWeatherByDate(dateStr)
 
     diaries.push({
-      id: `diary_${i + 1}`,
+      id: `mock_diary_${i + 1}`,
       date: dateStr,
       timestamp,
       audioPath: '',
-      audioDuration: 45 + Math.floor(Math.random() * 120),
+      audioDuration: audioDurations[i],
       textContent: contents[i],
       keywords: keywordSets[i],
       weather: weather.name,
